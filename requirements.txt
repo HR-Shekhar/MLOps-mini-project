@@ -10,3 +10,4 @@ joblib==1.4.2
 pytest==8.4.2
 httpx==0.28.1
 mlflow==3.18.0
+pathspec==0.12.1
