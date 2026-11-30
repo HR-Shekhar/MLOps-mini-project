@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MP137 — Milk Collection Predictions</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --border: #334155;
+      --accent: #38bdf8;
+      --accent2: #818cf8;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --green: #4ade80;
+      --orange: #fb923c;
+      --red: #f87171;
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+
+    /* Header */
+    header {
+      background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+      border-bottom: 1px solid var(--border);
+      padding: 1.5rem 2rem;
+      display: flex; align-items: center; gap: 1rem;
+    }
+    header .logo { font-size: 1.8rem; }
+    header h1 { font-size: 1.3rem; font-weight: 600; }
+    header p { color: var(--muted); font-size: 0.85rem; margin-top: 2px; }
+
+    /* Layout */
+    .container { max-width: 1200px; margin: 0 auto; padding: 1.5rem; }
+
+    /* Stats Row */
+    .stats-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 1rem;
+      margin-bottom: 1.5rem;
+    }
+    .stat-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.2rem;
+      text-align: center;
+    }
+    .stat-card .label { font-size: 0.75rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+    .stat-card .value { font-size: 1.6rem; font-weight: 700; margin-top: 0.3rem; color: var(--accent); }
+    .stat-card .unit  { font-size: 0.7rem; color: var(--muted); }
+
+    /* Chart area */
+    .chart-wrapper {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.2rem;
+      margin-bottom: 1.5rem;
+    }
+    .chart-wrapper h3 { font-size: 0.95rem; margin-bottom: 0.8rem; color: var(--muted); }
+    canvas { width: 100% !important; height: 220px !important; }
+
+    /* Controls */
+    .controls {
+      display: flex; gap: 0.8rem; flex-wrap: wrap;
+      align-items: center; margin-bottom: 1rem;
+    }
+    .controls input[type="text"] {
+      flex: 1; min-width: 200px;
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 8px; padding: 0.55rem 0.9rem;
+      color: var(--text); font-size: 0.85rem;
+    }
+    .controls input::placeholder { color: var(--muted); }
+    .controls button {
+      background: var(--accent); color: #0f172a;
+      border: none; border-radius: 8px;
+      padding: 0.55rem 1.2rem; font-weight: 600;
+      cursor: pointer; font-size: 0.85rem;
+      transition: opacity 0.2s;
+    }
+    .controls button:hover { opacity: 0.85; }
+
+    /* Table */
+    .table-wrapper {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+    table { width: 100%; border-collapse: collapse; }
+    thead th {
+      background: #111827;
+      padding: 0.7rem 1rem;
+      text-align: left;
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      cursor: pointer;
+      user-select: none;
+      border-bottom: 1px solid var(--border);
+    }
+    thead th:hover { color: var(--accent); }
+    thead th .arrow { font-size: 0.65rem; margin-left: 4px; }
+    tbody tr { border-bottom: 1px solid var(--border); transition: background 0.15s; }
+    tbody tr:hover { background: rgba(56, 189, 248, 0.05); }
+    tbody td { padding: 0.6rem 1rem; font-size: 0.88rem; }
+    tbody td:first-child { font-family: 'Cascadia Code', 'Consolas', monospace; color: var(--accent2); }
+    .bar-cell { display: flex; align-items: center; gap: 0.6rem; }
+    .bar { height: 6px; border-radius: 3px; background: var(--accent); min-width: 4px; transition: width 0.3s; }
+    .prediction-value { min-width: 70px; text-align: right; font-variant-numeric: tabular-nums; }
+
+    /* Badge */
+    .badge {
+      display: inline-block; padding: 2px 8px;
+      border-radius: 4px; font-size: 0.7rem; font-weight: 600;
+    }
+    .badge-low  { background: rgba(74,222,128,0.15); color: var(--green); }
+    .badge-mid  { background: rgba(251,146,60,0.15); color: var(--orange); }
+    .badge-high { background: rgba(248,113,113,0.15); color: var(--red); }
+
+    /* Footer */
+    footer { text-align: center; padding: 1.5rem; color: var(--muted); font-size: 0.75rem; }
+
+    /* Pagination */
+    .pagination { display: flex; justify-content: center; gap: 0.4rem; margin-top: 1rem; }
+    .pagination button {
+      background: var(--card); border: 1px solid var(--border);
+      color: var(--text); border-radius: 6px;
+      padding: 0.35rem 0.7rem; cursor: pointer; font-size: 0.8rem;
+    }
+    .pagination button.active { background: var(--accent); color: #0f172a; border-color: var(--accent); font-weight: 700; }
+    .pagination button:disabled { opacity: 0.4; cursor: default; }
+  </style>
+</head>
+<body>
+  <header>
+    <span class="logo">🥛</span>
+    <div>
+      <h1>MP137 — Village Milk Collection Predictions</h1>
+      <p>Patna District Dairy Cooperative · Group G109 · Holdout Set (Sep 2026)</p>
+    </div>
+  </header>
+
+  <div class="container">
+    <!-- Stats -->
+    <div class="stats-row" id="stats-row"></div>
+
+    <!-- Histogram -->
+    <div class="chart-wrapper">
+      <h3>📊 Prediction Distribution (litres / day)</h3>
+      <canvas id="histogram"></canvas>
+    </div>
+
+    <!-- Controls -->
+    <div class="controls">
+      <input type="text" id="search" placeholder="Search by Record ID…">
+      <button onclick="downloadCSV()">⬇ Download CSV</button>
+    </div>
+
+    <!-- Table -->
+    <div class="table-wrapper">
+      <table>
+        <thead>
+          <tr>
+            <th onclick="sortBy('record_id')">Record ID <span class="arrow" id="arr-record_id"></span></th>
+            <th onclick="sortBy('prediction')">Prediction (litres) <span class="arrow" id="arr-prediction"></span></th>
+            <th>Range</th>
+            <th>Volume</th>
+          </tr>
+        </thead>
+        <tbody id="table-body"></tbody>
+      </table>
+    </div>
+    <div class="pagination" id="pagination"></div>
+  </div>
+
+  <footer>MP137 MLOps Mini Project · SCSE3040 · Group G109 · Built with ❤️</footer>
+
+  <script>
+    let allData = [];
+    let filtered = [];
+    let sortField = 'record_id';
+    let sortAsc = true;
+    const PAGE_SIZE = 25;
+    let currentPage = 1;
+
+    async function loadData() {
+      const resp = await fetch('../predictions/holdout_predictions.csv');
+      const text = await resp.text();
+      const lines = text.trim().split('\n');
+      const header = lines[0].split(',');
+      allData = lines.slice(1).map(line => {
+        const cols = line.split(',');
+        return { record_id: cols[0], prediction: parseFloat(cols[1]) };
+      });
+      filtered = [...allData];
+      renderStats();
+      renderHistogram();
+      renderTable();
+    }
+
+    function renderStats() {
+      const preds = filtered.map(r => r.prediction);
+      const mean = preds.reduce((a, b) => a + b, 0) / preds.length;
+      const min = Math.min(...preds);
+      const max = Math.max(...preds);
+      const sorted = [...preds].sort((a, b) => a - b);
+      const median = sorted.length % 2 === 0
+        ? (sorted[sorted.length/2-1] + sorted[sorted.length/2]) / 2
+        : sorted[Math.floor(sorted.length/2)];
+      const std = Math.sqrt(preds.reduce((s, v) => s + (v - mean) ** 2, 0) / preds.length);
+
+      const stats = [
+        { label: 'Total Records', value: preds.length, unit: '', color: '#38bdf8' },
+        { label: 'Mean', value: mean.toFixed(1), unit: 'litres', color: '#38bdf8' },
+        { label: 'Median', value: median.toFixed(1), unit: 'litres', color: '#818cf8' },
+        { label: 'Std Dev', value: std.toFixed(1), unit: 'litres', color: '#fb923c' },
+        { label: 'Min', value: min.toFixed(1), unit: 'litres', color: '#4ade80' },
+        { label: 'Max', value: max.toFixed(1), unit: 'litres', color: '#f87171' },
+      ];
+      document.getElementById('stats-row').innerHTML = stats.map(s =>
+        `<div class="stat-card">
+          <div class="label">${s.label}</div>
+          <div class="value" style="color:${s.color}">${s.value}</div>
+          <div class="unit">${s.unit}</div>
+        </div>`
+      ).join('');
+    }
+
+    function renderHistogram() {
+      const canvas = document.getElementById('histogram');
+      const ctx = canvas.getContext('2d');
+      const dpr = window.devicePixelRatio || 1;
+      const rect = canvas.getBoundingClientRect();
+      canvas.width = rect.width * dpr;
+      canvas.height = 220 * dpr;
+      ctx.scale(dpr, dpr);
+      const W = rect.width, H = 220;
+
+      const preds = filtered.map(r => r.prediction);
+      const min = Math.min(...preds), max = Math.max(...preds);
+      const binCount = 20;
+      const binWidth = (max - min) / binCount;
+      const bins = new Array(binCount).fill(0);
+      preds.forEach(v => {
+        let idx = Math.floor((v - min) / binWidth);
+        if (idx >= binCount) idx = binCount - 1;
+        bins[idx]++;
+      });
+      const maxBin = Math.max(...bins);
+
+      const pad = { top: 10, right: 20, bottom: 30, left: 45 };
+      const plotW = W - pad.left - pad.right;
+      const plotH = H - pad.top - pad.bottom;
+      const barW = plotW / binCount - 2;
+
+      ctx.clearRect(0, 0, W, H);
+
+      // Grid lines
+      ctx.strokeStyle = '#334155'; ctx.lineWidth = 0.5;
+      for (let i = 0; i <= 4; i++) {
+        const y = pad.top + plotH - (plotH * i / 4);
+        ctx.beginPath(); ctx.moveTo(pad.left, y); ctx.lineTo(W - pad.right, y); ctx.stroke();
+        ctx.fillStyle = '#94a3b8'; ctx.font = '10px system-ui';
+        ctx.textAlign = 'right';
+        ctx.fillText(Math.round(maxBin * i / 4), pad.left - 6, y + 3);
+      }
+
+      // Bars
+      bins.forEach((count, i) => {
+        const x = pad.left + i * (plotW / binCount) + 1;
+        const h = (count / maxBin) * plotH;
+        const y = pad.top + plotH - h;
+        const gradient = ctx.createLinearGradient(x, y, x, y + h);
+        gradient.addColorStop(0, '#38bdf8');
+        gradient.addColorStop(1, '#818cf8');
+        ctx.fillStyle = gradient;
+        ctx.beginPath();
+        ctx.roundRect(x, y, barW, h, [3, 3, 0, 0]);
+        ctx.fill();
+      });
+
+      // X-axis labels
+      ctx.fillStyle = '#94a3b8'; ctx.font = '10px system-ui'; ctx.textAlign = 'center';
+      for (let i = 0; i <= binCount; i += 4) {
+        const x = pad.left + i * (plotW / binCount);
+        ctx.fillText(Math.round(min + i * binWidth), x, H - 8);
+      }
+    }
+
+    function getBadge(val) {
+      if (val < 500) return '<span class="badge badge-low">Low</span>';
+      if (val < 900) return '<span class="badge badge-mid">Medium</span>';
+      return '<span class="badge badge-high">High</span>';
+    }
+
+    function renderTable() {
+      const preds = filtered.map(r => r.prediction);
+      const max = Math.max(...preds);
+      const start = (currentPage - 1) * PAGE_SIZE;
+      const page = filtered.slice(start, start + PAGE_SIZE);
+
+      document.getElementById('table-body').innerHTML = page.map(r => {
+        const pct = ((r.prediction / max) * 100).toFixed(1);
+        return `<tr>
+          <td>${r.record_id}</td>
+          <td>
+            <div class="bar-cell">
+              <span class="prediction-value">${r.prediction.toFixed(2)}</span>
+              <div class="bar" style="width:${pct}%"></div>
+            </div>
+          </td>
+          <td>${getBadge(r.prediction)}</td>
+          <td>${r.prediction < 500 ? '< 500 L' : r.prediction < 900 ? '500–900 L' : '> 900 L'}</td>
+        </tr>`;
+      }).join('');
+
+      renderPagination();
+    }
+
+    function renderPagination() {
+      const totalPages = Math.ceil(filtered.length / PAGE_SIZE);
+      let html = `<button ${currentPage === 1 ? 'disabled' : ''} onclick="goPage(${currentPage-1})">‹</button>`;
+      for (let p = 1; p <= totalPages; p++) {
+        if (p === 1 || p === totalPages || Math.abs(p - currentPage) <= 2) {
+          html += `<button class="${p===currentPage?'active':''}" onclick="goPage(${p})">${p}</button>`;
+        } else if (Math.abs(p - currentPage) === 3) {
+          html += `<button disabled>…</button>`;
+        }
+      }
+      html += `<button ${currentPage === totalPages ? 'disabled' : ''} onclick="goPage(${currentPage+1})">›</button>`;
+      document.getElementById('pagination').innerHTML = html;
+    }
+
+    function goPage(p) { currentPage = p; renderTable(); }
+
+    function sortBy(field) {
+      if (sortField === field) sortAsc = !sortAsc;
+      else { sortField = field; sortAsc = true; }
+      filtered.sort((a, b) => {
+        const va = a[field], vb = b[field];
+        if (typeof va === 'string') return sortAsc ? va.localeCompare(vb) : vb.localeCompare(va);
+        return sortAsc ? va - vb : vb - va;
+      });
+      document.querySelectorAll('.arrow').forEach(el => el.textContent = '');
+      document.getElementById(`arr-${field}`).textContent = sortAsc ? '▲' : '▼';
+      currentPage = 1;
+      renderTable();
+    }
+
+    document.getElementById('search').addEventListener('input', (e) => {
+      const q = e.target.value.trim().toLowerCase();
+      filtered = q ? allData.filter(r => r.record_id.toLowerCase().includes(q)) : [...allData];
+      currentPage = 1;
+      renderStats();
+      renderTable();
+    });
+
+    function downloadCSV() {
+      const csv = 'record_id,prediction\n' + filtered.map(r => `${r.record_id},${r.prediction}`).join('\n');
+      const blob = new Blob([csv], { type: 'text/csv' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'holdout_predictions.csv';
+      a.click();
+    }
+
+    window.addEventListener('resize', renderHistogram);
+    loadData();
+  </script>
+</body>
+</html>
